@@ -3,7 +3,7 @@
 <vars>
     <!-- Product identity -->
     <var name="product" value="Kosmos"/>
-    <var name="version" value="1.1.0"/>
+    <var name="version" value="1.1.1"/>
     <var name="major_minor" value="1.1"/>
 
     <!-- Image coordinates -->

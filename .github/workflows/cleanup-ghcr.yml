@@ -1,9 +1,26 @@
 name: Cleanup GHCR
 
+# Removes manifests left behind when a tag is overwritten - and nothing else.
+#
+# The obvious way to write this is wrong and destroys the whole package. In an OCI index the
+# platform manifest and the attestation manifest carry no tag of their own; only the index does.
+# GHCR still lists each of them as a package version, so "delete every untagged version" deletes
+# exactly what every tag points at. The tags survive, resolve to an index, and every pull fails with
+# `manifest unknown`. That is what happened here on 2026-08-24 and it took every release with it,
+# back to 1.0.0.
+#
+# This action reads the indexes first and treats a manifest referenced by one as in use, whatever
+# its tags. `actions/delete-package-versions` cannot do that - it knows only tagged from untagged.
+
 on:
   schedule:
     - cron: '0 5 * * 1'
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'List what would be deleted without deleting it'
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -15,10 +32,11 @@ jobs:
       packages: write
     steps:
       - name: Delete untagged container versions
-        uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55 # v5
+        uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
         with:
-          package-name: ${{ github.event.repository.name }}
-          package-type: container
-          delete-only-untagged-versions: 'true'
-          min-versions-to-keep: 0
+          packages: ${{ github.event.repository.name }}
+          delete-untagged: true
+          older-than: 7 days
+          validate: true
+          dry-run: ${{ inputs.dry-run || false }}
           token: ${{ secrets.GITHUB_TOKEN }}

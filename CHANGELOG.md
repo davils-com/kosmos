@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.1.1
+
+### Fixed
+- **The weekly GHCR cleanup deleted every image in the registry.** `actions/delete-package-versions`
+  with `delete-only-untagged-versions` knows only tagged from untagged, and in an OCI index the
+  platform manifest and the attestation manifest carry no tag of their own - only the index does.
+  GHCR lists each of them as a package version, so the job deleted exactly what every tag pointed
+  at. The damage was invisible from the outside: all tags remained, all of them still resolved to an
+  index, and every pull failed with `manifest unknown` on a digest that no longer existed. It took
+  every release with it, back to `1.0.0`, on the first Monday it ran.
+
+  Replaced with `dataaxiom/ghcr-cleanup-action`, which reads the indexes first and treats a manifest
+  referenced by one as in use whatever its tags. Three things were added with it: `older-than: 7
+  days`, because publishing is not atomic and an image is legitimately untagged between the build
+  phase and tag promotion; `validate: true`, which fails the job when an index is left without its
+  platform manifests, so a repeat cannot be silent; and a `dry-run` input on `workflow_dispatch` for
+  checking a change to this file before it runs for real.
+
+  **The images have to be rebuilt and pushed** - the tags are still there and still empty. Nothing
+  in the Dockerfile or the build definition changed.
+
 ## 1.1.0
 
 ### Added

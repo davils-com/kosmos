@@ -50,9 +50,39 @@ After bumping, cut a new version tag so the change is built, scanned and publish
 ## Registry cleanup
 
 Publishing by digest — plus SBOM and provenance attestations — leaves untagged manifest versions
-behind. A [scheduled workflow](%repo%/blob/main/.github/workflows/cleanup-ghcr.yml) prunes untagged
-container versions weekly, so the package does not accumulate dangling storage. Tagged releases are
-never touched.
+behind when a tag is overwritten. A [scheduled workflow](%repo%/blob/main/.github/workflows/cleanup-ghcr.yml)
+prunes those weekly, so the package does not accumulate dangling storage.
+
+<warning>
+<b>"Untagged" is not the same as "unused", and getting that wrong destroys the whole package.</b>
+In an OCI index the platform manifest and the attestation manifest carry no tag of their own — only
+the index does — and GHCR lists each of them as its own package version. A cleanup that deletes
+every untagged version therefore deletes exactly what every tag points at. Nothing about the result
+looks wrong: the tags are all still there and still resolve to an index, and only a
+<code>docker pull</code> discovers that the manifest underneath is gone. That is what happened on
+2026-08-24, and it took every release back to 1.0.0 with it.
+</warning>
+
+The workflow uses `dataaxiom/ghcr-cleanup-action`, which reads the indexes before it deletes
+anything and treats a manifest referenced by one as in use whatever its tags. Three settings guard
+the rest:
+
+<deflist>
+    <def title="older-than: 7 days">
+        Publishing is not atomic. The build phase pushes manifests by digest and the promote phase
+        tags them once every variant has passed its scan; in between, a live image is untagged. The
+        grace period is longer than that window can plausibly get.
+    </def>
+    <def title="validate: true">
+        Checks that every index still has its platform manifests when the run finishes, and fails
+        the job when one does not. The failure this guards against is silent from the tag list, so
+        it has to be checked rather than noticed.
+    </def>
+    <def title="dry-run">
+        An input on `workflow_dispatch`, defaulting to on. Run the workflow by hand after changing
+        it and read what it intends to delete before letting it run for real.
+    </def>
+</deflist>
 
 > For an organisation-owned package the default `GITHUB_TOKEN` may lack delete rights. If the
 > cleanup job cannot remove versions, provide a PAT with `delete:packages`.

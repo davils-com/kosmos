@@ -188,8 +188,10 @@ cosign verify ghcr.io/davils-com/kosmos:native-1.1 \
 docker buildx imagetools inspect ghcr.io/davils-com/kosmos:native-1.1
 ```
 
-Base-image digest and GitHub Actions are pinned and kept current by Dependabot; untagged
-manifests are pruned weekly (`.github/workflows/cleanup-ghcr.yml`).
+Base-image digest and GitHub Actions are pinned and kept current by Dependabot. Manifests left
+behind by an overwritten tag are pruned weekly (`.github/workflows/cleanup-ghcr.yml`), by an action
+that reads the indexes first — a platform manifest is untagged by design and deleting it empties
+every release that references it.
 
 ---
 
